@@ -1,94 +1,87 @@
 #!/usr/bin/env bash
 #
+# Centro Logístico de Simulação Meteorológica
+# Copyright (c) 1995-2026, Instituto de Controle do Espaço Aéreo
+#
 # dash_off.sh
+# para os componentes iniciados por dash_web.sh, dash_dsk.sh ou dash_pad.sh,
+# pelos PIDs gravados em data/state/<componente>.pid (stop_one, em
+# dsh_common.sh: mata o grupo de processos inteiro).
 #
-# Para os programas iniciados por ./dash_web.sh, ./dash_dsk.sh ou
-# ./dash_pad.sh, usando os PIDs
-# gravados em data/run/<componente>.pid. Cada processo foi lançado com setsid
-# (sessão/grupo de processos próprios), então o PID gravado também é o
-# PGID do grupo — isso permite matar de uma vez o processo principal e
-# quaisquer filhos que ele tenha criado (ex.: o processo de reload do
-# Werkzeug quando o backend Flask roda com FLASK_DEBUG=true), que não
-# morreriam só com um "kill" no PID isolado.
-#
-# Uso:
-#   ./dash_off.sh [all|web|desktop|ctrlpad]
-#
+# uso: ./dash_off.sh [all|web|desktop|ctrlpad]
 #   all       backend + frontend + desktop + ctrlpad (padrão)
 #   web       backend + frontend (dashboard web)
 #   desktop   dashViewQt.py (videowall PyQt5)
 #   ctrlpad   dashCtrlPad.py (control pad PyQt5)
+#
+# no host de exibição o cron usa dash_web.sh/dash_dsk.sh como vigia: comente
+# a linha do componente no crontab ANTES de pará-lo, senão o cron o sobe de
+# novo.
+#
+# 2026.nov  mlabru  modelo dos scripts cls: cabeçalho ICEA, set -euo
+#                   pipefail, dsh_cfg.sh/dsh_common.sh, main(), níveis de
+#                   mensagem; stop_one movido para o dsh_common.sh; PIDs em
+#                   data/state (era data/run)
+#
+# 2026.ago  mlabru  initial version (Linux/Bash)
 
-set -u -o pipefail
+# depends on: bash, coreutils, dsh_cfg.sh, dsh_common.sh
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RUN_DIR="$REPO_ROOT/data/run"
+set -euo pipefail
 
-ALL_COMPONENTS="backend frontend desktop ctrlpad"
+# < configuração >---------------------------------------------------------------------
 
+# diretório deste script
+LS_SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+# caminhos, cls.env e cls_common.sh
+source "${LS_SCRIPT_DIR}/dsh_cfg.sh"
+# msg, stop_one
+source "${LS_SCRIPT_DIR}/dsh_common.sh"
+
+# todos os componentes, na ordem de parada
+readonly GS_ALL_COMPONENTS="backend frontend desktop ctrlpad"
+
+# -------------------------------------------------------------------------------------
+# componentes de um grupo
+#
+# uso: resolve_group <grupo>   (1 se o grupo não existe)
+#
 resolve_group() {
+
     case "$1" in
-        all|"")   echo "$ALL_COMPONENTS" ;;
+        all|"")   echo "${GS_ALL_COMPONENTS}" ;;
         web)      echo "backend frontend" ;;
         desktop)  echo "desktop" ;;
         ctrlpad)  echo "ctrlpad" ;;
-        *)
-            echo "grupo desconhecido: '$1' (use all, web, desktop ou ctrlpad)" >&2
-            return 1
-            ;;
+        *)        msg error "grupo desconhecido: '$1' (use all, web, desktop ou ctrlpad)"
+                  return 1 ;;
     esac
-}
 
-# ---------------------------------------------------------------------------
-# stop_one <nome>
-# ---------------------------------------------------------------------------
+} # resolve_group
 
-stop_one() {
-    local name="$1"
-    local pidfile="$RUN_DIR/$name.pid"
-    local pid
+# -------------------------------------------------------------------------------------
+# fluxo principal:
+#   1. resolve o grupo pedido;
+#   2. para cada componente dele.
+#
+main() {
 
-    if [ ! -s "$pidfile" ]; then
-        echo "[$name] não está rodando (sem pidfile)"
-        return 0
-    fi
+    local ls_components ls_name
 
-    pid="$(cat "$pidfile")"
+    ls_components="$(resolve_group "${1:-all}")" || exit 1
 
-    if ! kill -0 "$pid" 2>/dev/null; then
-        echo "[$name] pidfile órfão (processo $pid não existe mais) — removendo"
-        rm -f "$pidfile"
-        return 0
-    fi
-
-    echo "[$name] parando (PID $pid)..."
-
-    # -$pid = todo o grupo de processos (setsid fez o PID coincidir com o PGID);
-    # se o grupo já não existir mais por algum motivo, cai para matar só o PID
-    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
-
-    local i
-    for i in $(seq 1 25); do
-        kill -0 "$pid" 2>/dev/null || break
-        sleep 0.2
+    for ls_name in ${ls_components}; do
+        stop_one "${ls_name}"
     done
 
-    if kill -0 "$pid" 2>/dev/null; then
-        echo "[$name] não respondeu a SIGTERM em 5s, forçando com SIGKILL"
-        kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
-        sleep 0.3
-    fi
+} # main
 
-    rm -f "$pidfile"
-    echo "[$name] parado"
-}
+# < main >-----------------------------------------------------------------------------
 
-# ---------------------------------------------------------------------------
-# main
-# ---------------------------------------------------------------------------
+# permite carregar a configuração e as funções sem executar o main (testes)
+[ "${DASH_OFF_NO_MAIN:-false}" = true ] && return 0
 
-components="$(resolve_group "${1:-all}")" || exit 1
+main "$@"
 
-for name in $components; do
-    stop_one "$name"
-done
+# < the end >--------------------------------------------------------------------------

@@ -15,6 +15,7 @@ fluxo (main):
   2. cria e mostra a janela do pad (dsh_ctrlpad.CControlPadApp);
   3. entra no loop de eventos do Qt.
 
+2026.nov  mlabru  log em UTC, como o resto do sistema cls
 2026.out  mlabru  refatoração para legibilidade: QSS_CONTROL renomeado para
                   CS_QSS_CONTROL; log em INFO (os traces de DEBUG saíram);
                   corrigido o "font-size" do QLineEdit, que estava partido
@@ -27,6 +28,7 @@ fluxo (main):
 # python library
 import logging
 import sys
+import time
 
 # PyQt
 from PyQt5 import QtWidgets
@@ -100,8 +102,10 @@ def main() -> int:
 
 if "__main__" == __name__:
 
-    logging.basicConfig(datefmt="%Y/%m/%d %H:%M",
-                        format="%(asctime)s %(message)s",
+    # horários do log em UTC, como todo o sistema cls (mvol, nowcast, cls_log)
+    logging.Formatter.converter = time.gmtime
+    logging.basicConfig(datefmt="%Y/%m/%d %H:%M:%S",
+                        format="%(asctime)s %(levelname)s %(message)s",
                         level=logging.INFO)
 
     sys.exit(main())

@@ -3,12 +3,13 @@ test_dash_sync_sh
 
 testes do dash_sync.sh (host de exibição puxa os produtos do host de cálculo).
 
-O script roda numa cópia em tmp_path (com dsh_common.sh; cls_common.sh vem de CLS_LIB), então
-data/run e logs/ ficam no tmp.  O ssh é falso: descarta as opções e o host e
+O script roda numa cópia em tmp_path (com dsh_cfg.sh e dsh_common.sh; cls_common.sh vem de
+CLS_LIB), então data/state e logs/ ficam no tmp.  O ssh é falso: descarta as opções e o host e
 roda o comando "remoto" localmente, de modo que o rsync é o real (mtime,
 exclusões e padrões testados de verdade).  Um rsync de fachada na frente do
 real registra os argumentos e falha quando FAKE_RSYNC_FAIL aparece neles.
 
+2026.nov  mlabru  heartbeat (dash_sync.ok), trava CLS_ENV=test, data/state
 2026.nov  mlabru  initial version
 """
 # python library
@@ -16,6 +17,7 @@ import fcntl
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 # pytest
@@ -33,7 +35,7 @@ CS_FAKE_SSH = """#!/usr/bin/env bash
 # ssh falso: ignora as opções e o host e roda o comando localmente
 while [ $# -gt 0 ]; do
     case "$1" in
-        -o|-i) shift 2 ;;
+        -o|-i|-l) shift 2 ;;    # -l: rsync passa "usuário@host" como -l usuário host
         -*)    shift ;;
         *)     break ;;
     esac
@@ -62,7 +64,7 @@ def sandbox(tmp_path):
     l_repo = tmp_path / "repo"
     l_repo.mkdir()
 
-    for ls_name in ("dash_sync.sh", "dsh_common.sh"):
+    for ls_name in ("dash_sync.sh", "dsh_cfg.sh", "dsh_common.sh"):
         shutil.copy((CPTH_REPO / ls_name).resolve(), l_repo / ls_name)
 
     l_bin = tmp_path / "bin"
@@ -76,7 +78,7 @@ def sandbox(tmp_path):
     l_local = tmp_path / "local"
 
     ldct_env = {k: v for k, v in os.environ.items()
-                if not k.startswith(("DASH_SYNC_", "FAKE_RSYNC_"))
+                if not k.startswith(("DASH_SYNC_", "FAKE_RSYNC_", "CLS_ENV", "CLS_TST_ROOT"))
                 and k not in ("STSC_DATA", "OFLOW_DATA", "UNET_DATA", "RSM_PATH")}
     ldct_env.update({
         "PATH": f"{l_bin}:{ldct_env.get('PATH', '/usr/bin:/bin')}",
@@ -193,7 +195,7 @@ def test_falha_de_um_par_nao_impede_os_outros(sandbox):
 
 
 def test_lock_ocupado_sai_com_zero(sandbox):
-    l_lock = sandbox["repo"] / "data/run/.dash_sync.lock"
+    l_lock = sandbox["repo"] / "data/state/.dash_sync.lock"
     l_lock.parent.mkdir(parents=True)
 
     with open(l_lock, "w") as l_fd:
@@ -203,3 +205,63 @@ def test_lock_ocupado_sai_com_zero(sandbox):
     assert l_res.returncode == 0
     assert "já em execução" in l_res.stderr
     assert _calls(sandbox) == []
+
+
+def _heartbeat(fdct_box: dict) -> Path:
+    """heartbeat do dash_sync.sh na cópia (DASH_SYNC_OK_FILE padrão)"""
+    return fdct_box["repo"] / "data/state/dash_sync.ok"
+
+
+def _remote_tree(fdct_box: dict) -> None:
+    """um arquivo em cada origem remota: os 5 pares terminam bem"""
+    for ls_file in ("oflw/data/output/CGU_400_now_mosaico.gif", "oflw/data/assets/no_cast.png",
+                    "unet/data/output/CGU_400_now_mosaico.gif", "mrad/data/temp/rsm_temp.json",
+                    "mrad/data/output/rsm_out.png"):
+        _write(fdct_box["remote"] / ls_file, "x")
+
+
+def test_sucesso_completo_grava_heartbeat(sandbox):
+    _remote_tree(sandbox)
+    l_res = _run(sandbox)
+    assert l_res.returncode == 0, l_res.stderr
+
+    ls_epoch, ls_iso = _heartbeat(sandbox).read_text().split()
+    assert abs(int(ls_epoch) - time.time()) < 60
+    assert ls_iso.endswith("Z")
+
+
+def test_falha_de_um_par_nao_grava_heartbeat(sandbox):
+    # o dash_check.sh só vê o atraso se a falha não renovar o heartbeat
+    l_res = _run(sandbox, FAKE_RSYNC_FAIL="mrad/data/output")
+
+    assert l_res.returncode == 1
+    assert not _heartbeat(sandbox).exists()
+
+
+def test_ambiente_de_teste_recusa_destino_fora_da_raiz(sandbox, tmp_path):
+    # destinos em <tmp>/local, raiz de teste em <tmp>/tst: nada pode ser copiado
+    l_res = _run(sandbox, DASH_SYNC_HOST="localhost", CLS_ENV="test",
+                 CLS_TST_ROOT=str(tmp_path / "tst"))
+
+    assert l_res.returncode == 1
+    assert "CLS_ENV=test" in l_res.stderr
+    assert _calls(sandbox) == []
+
+
+def test_ambiente_de_teste_recusa_host_remoto(sandbox, tmp_path):
+    l_res = _run(sandbox, DASH_SYNC_HOST="user@calc", CLS_ENV="test",
+                 CLS_TST_ROOT=str(tmp_path))
+
+    assert l_res.returncode == 1
+    assert "não é localhost" in (sandbox["repo"] / "logs/dash_sync.err").read_text()
+    assert _calls(sandbox) == []
+
+
+def test_ambiente_de_teste_aceita_localhost_dentro_da_raiz(sandbox, tmp_path):
+    # destinos (STSC_DATA, RSM_PATH) já estão em <tmp>/local, dentro de <tmp>
+    _remote_tree(sandbox)
+    l_res = _run(sandbox, DASH_SYNC_HOST="user@localhost", CLS_ENV="test",
+                 CLS_TST_ROOT=str(tmp_path))
+
+    assert l_res.returncode == 0, l_res.stderr
+    assert len(_calls(sandbox)) == 5

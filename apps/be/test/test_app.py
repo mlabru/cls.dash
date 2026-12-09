@@ -7,6 +7,7 @@ fica o que é do web: o formato enviado ao frontend e as rotas.
 """
 
 import json
+import logging
 import os
 import time
 
@@ -30,7 +31,7 @@ CLST_RADARS = [["BEL", "Belém"], ["BVA", "Boa Vista"], ["CGU", "Canguçu"],
 @pytest.fixture(autouse=True)
 def fresh_cache(monkeypatch, tmp_path):
     # cada teste começa como um worker novo: cache vazio; e o estado dos
-    # radares ocultos fora do data/run real (o backend em execução usa ele)
+    # radares ocultos fora do data/state real (o backend em execução usa ele)
     monkeypatch.setattr(be_app, "G_CONFIG_CACHE", dc.CConfigCache())
     monkeypatch.setattr(dn, "G_HIDDEN_STATE_FILE", str(tmp_path / "hidden.state"))
     monkeypatch.setattr(dn, "G_HIDDEN_RADARS", set())
@@ -422,5 +423,10 @@ def test_import_points_hidden_state_at_data_run_with_parent_pid(monkeypatch, tmp
     assert state.parent.is_dir()
 
 
-def test_hidden_state_file_default_is_under_repo_data_run():
-    assert be_app.CS_HIDDEN_STATE_FILE.endswith(os.path.join("data", "run", "nowcast_hidden.state"))
+def test_hidden_state_file_default_is_under_repo_data_state():
+    assert be_app.CS_HIDDEN_STATE_FILE.endswith(os.path.join("data", "state", "nowcast_hidden.state"))
+
+
+def test_log_is_utc():
+    # todo o sistema cls loga em UTC (o gunicorn importa o app: vale na importação)
+    assert logging.Formatter.converter is time.gmtime

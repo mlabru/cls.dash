@@ -18,6 +18,7 @@ fluxo (main):
   3. se foi pedido um índice de tela válido, move a janela para essa tela;
   4. mostra em tela cheia e entra no loop de eventos do Qt.
 
+2026.nov  mlabru  log em UTC, como o resto do sistema cls
 2026.out  mlabru  refatoração para legibilidade: main dividido (leitura do
                   argumento, escolha da tela); QSS_STYLE renomeado para
                   CS_QSS_STYLE; winId() antes de windowHandle() (sem ele o
@@ -30,6 +31,7 @@ fluxo (main):
 # python library
 import logging
 import sys
+import time
 
 # PyQt
 from PyQt5 import QtWidgets
@@ -138,7 +140,11 @@ def _move_window_to_screen(f_window, f_app, fi_screen_index: int):
 
 if "__main__" == __name__:
 
-    logging.basicConfig(level=logging.INFO)
+    # horários do log em UTC, como todo o sistema cls (mvol, nowcast, cls_log)
+    logging.Formatter.converter = time.gmtime
+    logging.basicConfig(datefmt="%Y/%m/%d %H:%M:%S",
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                        level=logging.INFO)
 
     sys.exit(main())
 

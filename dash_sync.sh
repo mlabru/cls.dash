@@ -30,13 +30,24 @@
 # - a falha de um par é [warn] e não impede os outros; o rc final é 1 se
 #   algum par falhou.  Uma queda do host de cálculo não precisa de lógica
 #   aqui: os GIFs envelhecem e os dashboards mostram "indisponível".
+# - só um sucesso completo grava o heartbeat (DASH_SYNC_OK_FILE): um cron
+#   removido, um host fora do ar ou um par que falha sempre aparecem no
+#   dash_check.sh, sem depender de alguém ler o .err.
+# - com CLS_ENV=test, recusa destino fora de CLS_TST_ROOT e host que não seja
+#   localhost (cls_check_test_env).
+#
+# 2026.nov  mlabru  - configuração no dsh_cfg.sh (como vol_cfg.sh do mvol);
+#                     lock em data/state (era data/run)
+#                   - heartbeat (cls_heartbeat) no fim de um sucesso
+#                     completo, lido pelo dash_check.sh
+#                   - trava CLS_ENV=test (cls_check_test_env)
 #
 # 2026.nov  mlabru  CLS_LIB obrigatória (passo 2): sai o symlink cls_common.sh
 #                   da raiz do repo; sem cls.env/CLS_LIB, erro explícito
 #
 # 2026.nov  mlabru  initial version (divisão host de cálculo × host de exibição)
 
-# depends on: bash, rsync, ssh, flock, dsh_common.sh, cls_common.sh
+# depends on: bash, rsync, ssh, flock, dsh_cfg.sh, dsh_common.sh, cls_common.sh
 
 set -euo pipefail
 
@@ -45,39 +56,11 @@ set -euo pipefail
 # diretório deste script
 LS_SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
-# REPO_ROOT, RUN_DIR, LOG_DIR (dsh_common.sh) e check_log_size/cls_log
-# (cls_common.sh, de CLS_LIB, do cls.env; comum aos projetos cls)
+# REPO_ROOT, STATE_DIR, LOG_DIR, destinos (STSC_DATA, OFLOW_DATA, UNET_DATA,
+# RSM_PATH), DASH_SYNC_* e cls_common.sh (CLS_LIB obrigatória)
+source "${LS_SCRIPT_DIR}/dsh_cfg.sh"
+# msg
 source "${LS_SCRIPT_DIR}/dsh_common.sh"
-# CLS_LIB (cls.env) é obrigatória: sem ela não há cls_common.sh -- falha
-# aqui, com a causa, em vez de num "command not found" mais adiante
-if [ ! -r "${CLS_LIB:-}/cls_common.sh" ]; then
-    echo "[error]: CLS_LIB='${CLS_LIB:-}' sem cls_common.sh; defina-a no cls.env (${CLS_ENV_FILE:-~/.config/cls/cls.env})" >&2
-    exit 1
-fi
-source "${CLS_LIB}/cls_common.sh"
-
-# host de cálculo ([usuário@]host); obrigatório
-DASH_SYNC_HOST="${DASH_SYNC_HOST:-}"
-
-# chave ssh (opcional; vazio = a padrão do ssh).  No host de cálculo, a
-# entrada dela no authorized_keys deve ser restrita com rrsync -ro
-DASH_SYNC_SSH_KEY="${DASH_SYNC_SSH_KEY:-}"
-
-# raiz remota dos produtos: relativa ao home remoto (padrão Public, onde
-# ficam oflw/, unet/ e mrad/) ou absoluta.  Com rrsync -ro restrito a essa
-# raiz, defina como vazio
-DASH_SYNC_REMOTE_ROOT="${DASH_SYNC_REMOTE_ROOT-Public}"
-
-# limite de inatividade de cada rsync (s), para um host travado não segurar
-# o lock além do próximo ciclo
-DASH_SYNC_TIMEOUT_S="${DASH_SYNC_TIMEOUT_S:-50}"
-
-# destinos locais: os mesmos padrões dos dashboards (dsh_config.py,
-# apps/be/app.py) e do rsm_cfg.sh
-STSC_DATA="${STSC_DATA:-/home/${USER:-$(id -un)}/Public}"
-OFLOW_DATA="${OFLOW_DATA:-${STSC_DATA}/oflw/data}"
-UNET_DATA="${UNET_DATA:-${STSC_DATA}/unet/data}"
-RSM_PATH="${RSM_PATH:-/home/${USER:-$(id -un)}/Public/mrad}"
 
 # pares "origem remota (relativa à raiz)|destino local|padrão de arquivo"
 DASH_SYNC_PAIRS=(
@@ -89,7 +72,7 @@ DASH_SYNC_PAIRS=(
 )
 
 # lock de instância
-DASH_SYNC_LOCK="${RUN_DIR}/.dash_sync.lock"
+DASH_SYNC_LOCK="${STATE_DIR}/.dash_sync.lock"
 
 # log do shell; o stderr do rsync vai para o .err
 DASH_SYNC_LOG_APP="${LOG_DIR}/dash_sync.log"
@@ -159,6 +142,24 @@ sync_pair()
 } # sync_pair
 
 # -------------------------------------------------------------------------------------
+# trava do ambiente de teste (cls_check_test_env, de cls_common.sh): com
+# CLS_ENV=test, os destinos precisam estar dentro de CLS_TST_ROOT e o host
+# de cálculo precisa ser esta máquina.  O sync só lê do host remoto, mas
+# grava por cima dos produtos locais: um teste não pode escrever nos
+# diretórios que os dashboards de produção exibem
+#
+check_test_env()
+{
+    # "usuário@host" -> "host"
+    if ! cls_check_test_env -r "${DASH_SYNC_HOST##*@}" \
+            "${OFLOW_DATA}" "${UNET_DATA}" "${RSM_PATH}" 2>> "${DASH_SYNC_LOG_ERR}"; then
+        log "[error]: CLS_ENV=test: destino fora de CLS_TST_ROOT ou host remoto; veja ${DASH_SYNC_LOG_ERR}"
+        exit 1
+    fi
+
+} # check_test_env
+
+# -------------------------------------------------------------------------------------
 # fluxo principal:
 #
 main()
@@ -166,7 +167,7 @@ main()
     local ls_pair ls_src ls_dst ls_pattern
     local li_rc li_failed=0
 
-    mkdir -p "${RUN_DIR}" "${LOG_DIR}"
+    mkdir -p "${STATE_DIR}" "${LOG_DIR}"
 
     # 1. host de cálculo configurado ?
     if [ -z "${DASH_SYNC_HOST}" ]; then
@@ -174,10 +175,14 @@ main()
         exit 1
     fi
 
-    # 2. uma instância por vez
+    # 2. no ambiente de teste (CLS_ENV=test), só destinos dentro de
+    #    CLS_TST_ROOT e só o host local como "host de cálculo"
+    check_test_env
+
+    # 3. uma instância por vez
     acquire_instance_lock
 
-    # 3. um rsync por par; a falha de um não impede os outros
+    # 4. um rsync por par; a falha de um não impede os outros
     for ls_pair in "${DASH_SYNC_PAIRS[@]}"; do
         IFS='|' read -r ls_src ls_dst ls_pattern <<< "${ls_pair}"
 
@@ -190,10 +195,14 @@ main()
         fi
     done
 
-    # 4. rc: 1 se algum par falhou (o cron registra; o próximo ciclo retenta)
+    # 5. rc: 1 se algum par falhou (o cron registra; o próximo ciclo
+    #    retenta).  Sem heartbeat: o dash_check.sh acusa o atraso
     if [ "${li_failed}" -ne 0 ]; then
         exit 1
     fi
+
+    # 6. sucesso completo: heartbeat para o dash_check.sh
+    cls_heartbeat "${DASH_SYNC_OK_FILE}"
 
 } # main
 

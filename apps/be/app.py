@@ -42,6 +42,9 @@ MEDIA_MAX_AGE_HOURS, e as comuns com o desktop (dsc_env): CONFIG_FILE,
 STSC_DATA, OFLOW_DATA, UNET_DATA, NOWCAST_MAX_AGE_HOURS, OFL_NO_CAST_IMAGE,
 além das usadas nas raízes do config.json (BLITZ_DATA, GOES_DATA, RSM_PATH).
 
+2026.nov  mlabru  log em UTC, como o resto do sistema cls; estado dos radares
+                  ocultos em data/state (era data/run, o diretório de
+                  estado dos scripts passou a ter o nome do mvol)
 2026.nov  mlabru  log dos radares de nowcast ocultos uma vez só entre os
                   workers do gunicorn (arquivo de estado em data/run,
                   ver _share_hidden_radars_state)
@@ -125,13 +128,18 @@ CS_NOWCAST_MEDIA_PREFIX = "nowcast/"
 CS_UNAVAILABLE_MEDIA = "_unavailable"
 
 # estado dos radares de nowcast ocultos, comum aos workers (ver
-# _share_hidden_radars_state); data/run é o diretório de PIDs do dsh_common.sh
-CS_HIDDEN_STATE_FILE = os.path.join(os.path.dirname(de.CS_APPS_DIR), "data", "run",
+# _share_hidden_radars_state); data/state é o diretório de estado dos
+# scripts (STATE_DIR do dsh_cfg.sh: PIDs, locks, heartbeats)
+CS_HIDDEN_STATE_FILE = os.path.join(os.path.dirname(de.CS_APPS_DIR), "data", "state",
                                     "nowcast_hidden.state")
 
 # < logging >--------------------------------------------------------------------------
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+# horários do log em UTC, como todo o sistema cls (mvol, nowcast, cls_log). Na
+# importação, e não no main: o gunicorn importa o app sem passar pelo main
+logging.Formatter.converter = time.gmtime
+logging.basicConfig(level=logging.INFO, datefmt="%Y/%m/%d %H:%M:%S",
+                    format="%(asctime)s [%(levelname)s] %(message)s")
 
 M_LOG = logging.getLogger(__name__)
 

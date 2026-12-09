@@ -7,7 +7,9 @@ logs/
 .old/
 __pycache__/
 .pytest_cache/
-.venv/
+# sem barra: casa também com um .venv que seja symlink (".venv/" só casa
+# com diretório; foi o que deixou entrar o commit 7986d45)
+.venv
 
 .env
 
@@ -20,4 +22,5 @@ __pycache__/
 
 node_modules/
 
-data/run/
+# estado dos scripts (PIDs, locks, heartbeats, radares ocultos)
+data/state/
