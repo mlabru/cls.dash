@@ -9,6 +9,9 @@
 # - is_running / start_one / stop_one: componentes em background, com o
 #   PID gravado em STATE_DIR/<componente>.pid.
 #
+# 2026.dez  mlabru  start_one: processo que morre logo ao subir é erro
+#                   (DSH_START_SETTLE_S), e não "iniciado"
+#
 # 2026.nov  mlabru  configuração movida para o dsh_cfg.sh; msg() com os
 #                   níveis comuns do cls; stop_one (era do dash_off.sh);
 #                   PIDs em data/state (era data/run)
@@ -62,6 +65,8 @@ is_running() {
 # do comando final quando o setsid precisa fazer um fork interno; o PID
 # gravado também é o PGID, que o stop_one usa para matar o grupo inteiro.
 # Componente já rodando: não faz nada (os scripts servem de vigia no cron).
+# Só reporta "iniciado" se o processo ainda estiver vivo depois de
+# DSH_START_SETTLE_S segundos (padrão 2); senão é erro e o pidfile é removido.
 #
 # uso: start_one <nome> <diretório de trabalho> <comando...>
 #
@@ -94,6 +99,23 @@ start_one() {
 
     if [ ! -s "${ls_pidfile}" ]; then
         msg error "[${ls_name}] falhou ao iniciar; veja ${ls_logfile#"${REPO_ROOT}"/}"
+        return 1
+    fi
+
+    # o pidfile é gravado antes do exec: um comando que morre logo ao subir
+    # (porta ocupada, import quebrado) ainda o deixaria escrito.  Confirma que
+    # o processo continua vivo por DSH_START_SETTLE_S segundos
+    local ls_pid
+    ls_pid="$(cat "${ls_pidfile}")"
+
+    for _ in $(seq 1 "$(( ${DSH_START_SETTLE_S:-2} * 10 ))"); do
+        kill -0 "${ls_pid}" 2> /dev/null || break
+        sleep 0.1
+    done
+
+    if ! kill -0 "${ls_pid}" 2> /dev/null; then
+        rm -f "${ls_pidfile}"
+        msg error "[${ls_name}] morreu logo ao iniciar (PID ${ls_pid}); veja ${ls_logfile#"${REPO_ROOT}"/}"
         return 1
     fi
 

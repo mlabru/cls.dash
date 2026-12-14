@@ -105,7 +105,9 @@ main() {
                        -b "${ls_host}:${ls_port}" app:app || li_rc=1
     start_one frontend "${APPS_DIR}/fe" python3 fe_server.py "${FRONTEND_PORT}" || li_rc=1
 
-    msg info "dashboard web: http://localhost:${FRONTEND_PORT} (frontend), http://localhost:${ls_port}/api/config (backend)"
+    if [ "${li_rc}" -eq 0 ]; then
+        msg info "dashboard web: http://localhost:${FRONTEND_PORT} (frontend), http://localhost:${ls_port}/api/config (backend)"
+    fi
     msg info "logs em ${LOG_DIR#"${REPO_ROOT}"/}/; para parar: ./dash_off.sh web"
 
     exit "${li_rc}"

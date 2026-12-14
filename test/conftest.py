@@ -34,9 +34,22 @@ def hidden_radars_state_in_process(monkeypatch):
 # scripts shell testados herdam este ambiente e não carregam nada de lá
 os.environ["CLS_ENV_FILE"] = os.devnull
 
-# cls_common.sh: CLS_LIB do ambiente ou, no checkout de desenvolvimento, o
-# repo cls.common irmão (<raiz>/cls.common, com o projeto em
-# <raiz>/<nn>.<proj>/cls.<proj>)
-os.environ.setdefault("CLS_LIB", str(pathlib.Path(__file__).resolve().parents[3]
-                                     / "cls.common" / "bash"))
+# cls_common.sh: CLS_LIB do ambiente ou o repo cls.common mais próximo,
+# procurado nos dois layouts conhecidos:
+# - instalação: irmão do projeto (<raiz>/cls.common, projeto em <raiz>/cls.<proj>)
+# - desenvolvimento: <raiz>/cls.common, projeto em <raiz>/<nn>.<proj>/cls.<proj>
+# nenhum encontrado: fica o do layout de instalação, e o dsh_cfg.sh falha
+# nomeando a CLS_LIB
+def _cls_lib_default() -> str:
+    llst_candidates = [p / "cls.common" / "bash"
+                       for p in pathlib.Path(__file__).resolve().parents[2:4]]
+
+    for l_dir in llst_candidates:
+        if (l_dir / "cls_common.sh").is_file():
+            return str(l_dir)
+
+    return str(llst_candidates[0])
+
+
+os.environ.setdefault("CLS_LIB", _cls_lib_default())
 

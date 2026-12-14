@@ -141,6 +141,17 @@ def test_start_de_componente_rodando_nao_faz_nada(repo):
     assert "[info]: [teste] já está rodando" in l_res.stdout
 
 
+def test_start_de_processo_que_morre_logo_e_erro(repo):
+    # ex.: porta ocupada; o pidfile chega a ser gravado antes do exec
+    l_res = _bash(repo, 'start_one teste "${REPO_ROOT}" bash -c "sleep 0.3; exit 1"',
+                  DSH_START_SETTLE_S="1")
+
+    assert l_res.returncode != 0
+    assert "[error]: [teste] morreu logo ao iniciar" in l_res.stderr
+    assert "iniciado" not in l_res.stdout
+    assert not (repo["dir"] / "data/state/teste.pid").exists()
+
+
 def test_dash_off_sem_pidfiles(repo):
     l_res = _run(repo, "dash_off.sh")
 
