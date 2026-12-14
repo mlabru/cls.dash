@@ -86,7 +86,7 @@ def sandbox(tmp_path):
         "DASH_SYNC_HOST": "calc",
         "DASH_SYNC_REMOTE_ROOT": str(l_remote),
         "STSC_DATA": str(l_local),
-        "RSM_PATH": str(l_local / "mrad"),
+        "RSM_PATH": str(l_local / "cls.mrad"),
         "FAKE_RSYNC_CALLS": str(tmp_path / "calls.txt"),
     })
 
@@ -125,35 +125,35 @@ def test_copia_so_os_padroes_e_preserva_mtime(sandbox):
     l_remote, l_local = sandbox["remote"], sandbox["local"]
     li_mtime = 1_700_000_000
 
-    _write(l_remote / "oflw/data/output/CGU_400_now_mosaico.gif", "gif", li_mtime)
-    _write(l_remote / "oflw/data/output/CGU_400_verify.jsonl", "jsonl")
-    _write(l_remote / "oflw/data/output/.CGU_400_now.gif.tmp", "parcial")
-    _write(l_remote / "oflw/data/assets/no_cast.png", "png")
-    _write(l_remote / "oflw/data/assets/mapa.shp", "shp")
-    _write(l_remote / "unet/data/output/STI_400_now_mosaico.gif", "gif")
-    _write(l_remote / "unet/data/output/STI_400_monitor.json", "json")
-    _write(l_remote / "mrad/data/temp/rsm_temp.json", "{}")
-    _write(l_remote / "mrad/data/temp/outro.txt", "x")
-    _write(l_remote / "mrad/data/output/rsm_out.png", "png")
+    _write(l_remote / "cls.oflow/data/output/CGU_400_now_mosaico.gif", "gif", li_mtime)
+    _write(l_remote / "cls.oflow/data/output/CGU_400_verify.jsonl", "jsonl")
+    _write(l_remote / "cls.oflow/data/output/.CGU_400_now.gif.tmp", "parcial")
+    _write(l_remote / "cls.oflow/data/assets/no_cast.png", "png")
+    _write(l_remote / "cls.oflow/data/assets/mapa.shp", "shp")
+    _write(l_remote / "cls.u-net/data/output/STI_400_now_mosaico.gif", "gif")
+    _write(l_remote / "cls.u-net/data/output/STI_400_monitor.json", "json")
+    _write(l_remote / "cls.mrad/data/temp/rsm_temp.json", "{}")
+    _write(l_remote / "cls.mrad/data/temp/outro.txt", "x")
+    _write(l_remote / "cls.mrad/data/output/rsm_out.png", "png")
 
     l_res = _run(sandbox)
     assert l_res.returncode == 0, l_res.stderr
 
-    l_gif = l_local / "oflw/data/output/CGU_400_now_mosaico.gif"
+    l_gif = l_local / "cls.oflow/data/output/CGU_400_now_mosaico.gif"
     assert l_gif.read_text() == "gif"
     assert int(l_gif.stat().st_mtime) == li_mtime
-    assert not (l_local / "oflw/data/output/CGU_400_verify.jsonl").exists()
-    assert not (l_local / "oflw/data/output/.CGU_400_now.gif.tmp").exists()
+    assert not (l_local / "cls.oflow/data/output/CGU_400_verify.jsonl").exists()
+    assert not (l_local / "cls.oflow/data/output/.CGU_400_now.gif.tmp").exists()
 
-    assert (l_local / "oflw/data/assets/no_cast.png").exists()
-    assert not (l_local / "oflw/data/assets/mapa.shp").exists()
+    assert (l_local / "cls.oflow/data/assets/no_cast.png").exists()
+    assert not (l_local / "cls.oflow/data/assets/mapa.shp").exists()
 
-    assert (l_local / "unet/data/output/STI_400_now_mosaico.gif").exists()
-    assert not (l_local / "unet/data/output/STI_400_monitor.json").exists()
+    assert (l_local / "cls.u-net/data/output/STI_400_now_mosaico.gif").exists()
+    assert not (l_local / "cls.u-net/data/output/STI_400_monitor.json").exists()
 
-    assert (l_local / "mrad/data/temp/rsm_temp.json").exists()
-    assert not (l_local / "mrad/data/temp/outro.txt").exists()
-    assert (l_local / "mrad/data/output/rsm_out.png").exists()
+    assert (l_local / "cls.mrad/data/temp/rsm_temp.json").exists()
+    assert not (l_local / "cls.mrad/data/temp/outro.txt").exists()
+    assert (l_local / "cls.mrad/data/output/rsm_out.png").exists()
 
 
 def test_argumentos_do_rsync(sandbox):
@@ -171,7 +171,7 @@ def test_argumentos_do_rsync(sandbox):
 def test_raiz_remota_vazia_usa_caminho_relativo(sandbox):
     # com rrsync -ro a raiz é a do lado remoto: origem sem prefixo
     _run(sandbox, DASH_SYNC_REMOTE_ROOT="")
-    assert "calc:oflw/data/output/" in _calls(sandbox)[0]
+    assert "calc:cls.oflow/data/output/" in _calls(sandbox)[0]
 
 
 def test_sem_host_e_erro(sandbox):
@@ -183,14 +183,14 @@ def test_sem_host_e_erro(sandbox):
 
 
 def test_falha_de_um_par_nao_impede_os_outros(sandbox):
-    _write(sandbox["remote"] / "unet/data/output/STI_400_now_mosaico.gif", "gif")
+    _write(sandbox["remote"] / "cls.u-net/data/output/STI_400_now_mosaico.gif", "gif")
 
-    l_res = _run(sandbox, FAKE_RSYNC_FAIL="oflw/data/output")
+    l_res = _run(sandbox, FAKE_RSYNC_FAIL="cls.oflow/data/output")
 
     assert l_res.returncode == 1
     assert len(_calls(sandbox)) == 5
-    assert (sandbox["local"] / "unet/data/output/STI_400_now_mosaico.gif").exists()
-    assert "[warn]" in l_res.stderr and "oflw/data/output" in l_res.stderr
+    assert (sandbox["local"] / "cls.u-net/data/output/STI_400_now_mosaico.gif").exists()
+    assert "[warn]" in l_res.stderr and "cls.oflow/data/output" in l_res.stderr
     assert "falha simulada" in (sandbox["repo"] / "logs/dash_sync.err").read_text()
 
 
@@ -214,9 +214,9 @@ def _heartbeat(fdct_box: dict) -> Path:
 
 def _remote_tree(fdct_box: dict) -> None:
     """um arquivo em cada origem remota: os 5 pares terminam bem"""
-    for ls_file in ("oflw/data/output/CGU_400_now_mosaico.gif", "oflw/data/assets/no_cast.png",
-                    "unet/data/output/CGU_400_now_mosaico.gif", "mrad/data/temp/rsm_temp.json",
-                    "mrad/data/output/rsm_out.png"):
+    for ls_file in ("cls.oflow/data/output/CGU_400_now_mosaico.gif", "cls.oflow/data/assets/no_cast.png",
+                    "cls.u-net/data/output/CGU_400_now_mosaico.gif", "cls.mrad/data/temp/rsm_temp.json",
+                    "cls.mrad/data/output/rsm_out.png"):
         _write(fdct_box["remote"] / ls_file, "x")
 
 
@@ -232,7 +232,7 @@ def test_sucesso_completo_grava_heartbeat(sandbox):
 
 def test_falha_de_um_par_nao_grava_heartbeat(sandbox):
     # o dash_check.sh só vê o atraso se a falha não renovar o heartbeat
-    l_res = _run(sandbox, FAKE_RSYNC_FAIL="mrad/data/output")
+    l_res = _run(sandbox, FAKE_RSYNC_FAIL="cls.mrad/data/output")
 
     assert l_res.returncode == 1
     assert not _heartbeat(sandbox).exists()

@@ -11,6 +11,7 @@ O backend carrega o apps/be/.env ANTES de importar este módulo (os valores
 são lidos na importação). Os outros módulos do dshcore leem estes nomes no
 momento do uso (dsc_env.CS_xxx), para os testes poderem trocá-los.
 
+2026.dez  mlabru  diretórios dos produtos renomeados para cls.oflow e cls.u-net
 2026.nov  mlabru  initial version (juntou o que estava repetido em
                   apps/be/app.py e apps/dash/dsh_config.py)
 """
@@ -39,8 +40,8 @@ CS_USER = os.environ.get("USER") or getpass.getuser()
 CS_STSC_DATA = os.environ.get("STSC_DATA", f"/home/{CS_USER}/Public")
 
 # saídas do 25.oflow e do 25.u-net (os mosaicos ficam em <raiz>/output)
-CS_OFLOW_DATA = os.environ.get("OFLOW_DATA", os.path.join(CS_STSC_DATA, "oflw", "data"))
-CS_UNET_DATA = os.environ.get("UNET_DATA", os.path.join(CS_STSC_DATA, "unet", "data"))
+CS_OFLOW_DATA = os.environ.get("OFLOW_DATA", os.path.join(CS_STSC_DATA, "cls.oflow", "data"))
+CS_UNET_DATA = os.environ.get("UNET_DATA", os.path.join(CS_STSC_DATA, "cls.u-net", "data"))
 
 # imagem de "indisponível": a mesma que o 25.oflow põe no lugar de uma
 # previsão que falhou

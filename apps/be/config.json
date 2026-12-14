@@ -2,9 +2,9 @@
   "refresh_seconds": 10,
 
   "roots": {
-    "mrad":  "${RSM_PATH:-~/Public/mrad}/data/output",
-    "blitz": "${BLITZ_DATA:-$STSC_DATA/bltz/data}/output",
-    "goes":  "${GOES_DATA:-$STSC_DATA/goes/data}/goes19/13/output"
+    "mrad":  "${RSM_PATH:-~/Public/cls.mrad}/data/output",
+    "blitz": "${BLITZ_DATA:-$STSC_DATA/cls.blitz/data}/output",
+    "goes":  "${GOES_DATA:-$STSC_DATA/cls.goes/data}/goes19/13/output"
   },
 
   "pages": [

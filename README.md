@@ -56,7 +56,7 @@ O guia de manutenção (`.doc/guia_manutencao.md`), as decisões (`.doc/DECISOES
 {
   "refresh_seconds": 10,
   "roots": {
-    "blitz": "${BLITZ_DATA:-$STSC_DATA/bltz/data}/output"
+    "blitz": "${BLITZ_DATA:-$STSC_DATA/cls.blitz/data}/output"
   },
   "pages": [
     {
@@ -121,11 +121,11 @@ O `dash_sync.sh` (cron, a cada minuto) **puxa** só os produtos finais, com `rsy
 
 | Origem (relativa a `DASH_SYNC_REMOTE_ROOT`) | Destino | Arquivos |
 |---|---|---|
-| `oflw/data/output/` | `$OFLOW_DATA/output/` | `*.gif` |
-| `oflw/data/assets/` | `$OFLOW_DATA/assets/` | `no_cast.*` |
-| `unet/data/output/` | `$UNET_DATA/output/` | `*.gif` |
-| `mrad/data/temp/` | `$RSM_PATH/data/temp/` | `rsm_temp.json` |
-| `mrad/data/output/` | `$RSM_PATH/data/output/` | `rsm_out.png` |
+| `cls.oflow/data/output/` | `$OFLOW_DATA/output/` | `*.gif` |
+| `cls.oflow/data/assets/` | `$OFLOW_DATA/assets/` | `no_cast.*` |
+| `cls.u-net/data/output/` | `$UNET_DATA/output/` | `*.gif` |
+| `cls.mrad/data/temp/` | `$RSM_PATH/data/temp/` | `rsm_temp.json` |
+| `cls.mrad/data/output/` | `$RSM_PATH/data/output/` | `rsm_out.png` |
 
 O `-a` mantém o mtime, então "sem atualização há mais de N h" mede a idade de geração (NTP nos dois hosts). Variáveis: `DASH_SYNC_HOST` (obrigatória), `DASH_SYNC_SSH_KEY` (opcional; restrinja a chave no host de cálculo com `rrsync -ro`), `DASH_SYNC_REMOTE_ROOT` (padrão `Public`; vazio com `rrsync`). Um par que falha é um aviso e não impede os outros; só uma execução completa grava o heartbeat. O passo a passo está em `27.nowcast/cls.nowcast/.doc/deploy_2hosts.md`.
 

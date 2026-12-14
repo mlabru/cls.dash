@@ -14,6 +14,7 @@
 # precedência: ambiente do processo > cls.env > padrões deste arquivo (ver
 # cls.common/etc/cls.env.example).
 #
+# 2026.dez  mlabru  destinos dos produtos renomeados (cls.oflow, cls.u-net, cls.mrad)
 # 2026.nov  mlabru  initial version: configuração separada das funções do
 #                   dsh_common.sh (como vol_cfg.sh/vol_common.sh do 21.mvol);
 #                   data/run -> data/state; heartbeat do dash_sync.sh
@@ -46,9 +47,9 @@ STATE_DIR="${REPO_ROOT}/data/state"
 # destinos locais dos produtos: os mesmos padrões dos dashboards
 # (apps/dshcore/dsc_env.py) e do rsm_cfg.sh do 21.mrad
 STSC_DATA="${STSC_DATA:-/home/${USER:-$(id -un)}/Public}"
-OFLOW_DATA="${OFLOW_DATA:-${STSC_DATA}/oflw/data}"
-UNET_DATA="${UNET_DATA:-${STSC_DATA}/unet/data}"
-RSM_PATH="${RSM_PATH:-/home/${USER:-$(id -un)}/Public/mrad}"
+OFLOW_DATA="${OFLOW_DATA:-${STSC_DATA}/cls.oflow/data}"
+UNET_DATA="${UNET_DATA:-${STSC_DATA}/cls.u-net/data}"
+RSM_PATH="${RSM_PATH:-/home/${USER:-$(id -un)}/Public/cls.mrad}"
 
 # < dash_sync.sh >---------------------------------------------------------------------
 
@@ -60,7 +61,7 @@ DASH_SYNC_HOST="${DASH_SYNC_HOST:-}"
 DASH_SYNC_SSH_KEY="${DASH_SYNC_SSH_KEY:-}"
 
 # raiz remota dos produtos: relativa ao home remoto (padrão Public, onde
-# ficam oflw/, unet/ e mrad/) ou absoluta.  Com rrsync -ro restrito a essa
+# ficam cls.oflow/, cls.u-net/ e cls.mrad/) ou absoluta.  Com rrsync -ro restrito a essa
 # raiz, defina como vazio (por isso "-" e não ":-")
 DASH_SYNC_REMOTE_ROOT="${DASH_SYNC_REMOTE_ROOT-Public}"
 

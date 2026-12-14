@@ -36,6 +36,7 @@
 # - com CLS_ENV=test, recusa destino fora de CLS_TST_ROOT e host que não seja
 #   localhost (cls_check_test_env).
 #
+# 2026.dez  mlabru  origens remotas renomeadas (cls.oflow, cls.u-net, cls.mrad)
 # 2026.nov  mlabru  - configuração no dsh_cfg.sh (como vol_cfg.sh do mvol);
 #                     lock em data/state (era data/run)
 #                   - heartbeat (cls_heartbeat) no fim de um sucesso
@@ -64,11 +65,11 @@ source "${LS_SCRIPT_DIR}/dsh_common.sh"
 
 # pares "origem remota (relativa à raiz)|destino local|padrão de arquivo"
 DASH_SYNC_PAIRS=(
-    "oflw/data/output/|${OFLOW_DATA}/output/|*.gif"
-    "oflw/data/assets/|${OFLOW_DATA}/assets/|no_cast.*"
-    "unet/data/output/|${UNET_DATA}/output/|*.gif"
-    "mrad/data/temp/|${RSM_PATH}/data/temp/|rsm_temp.json"
-    "mrad/data/output/|${RSM_PATH}/data/output/|rsm_out.png"
+    "cls.oflow/data/output/|${OFLOW_DATA}/output/|*.gif"
+    "cls.oflow/data/assets/|${OFLOW_DATA}/assets/|no_cast.*"
+    "cls.u-net/data/output/|${UNET_DATA}/output/|*.gif"
+    "cls.mrad/data/temp/|${RSM_PATH}/data/temp/|rsm_temp.json"
+    "cls.mrad/data/output/|${RSM_PATH}/data/output/|rsm_out.png"
 )
 
 # lock de instância
