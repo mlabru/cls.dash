@@ -430,3 +430,29 @@ def test_hidden_state_file_default_is_under_repo_data_state():
 def test_log_is_utc():
     # todo o sistema cls loga em UTC (o gunicorn importa o app: vale na importação)
     assert logging.Formatter.converter is time.gmtime
+
+
+# ---------------------------------------------------------------------------
+# CORS
+# ---------------------------------------------------------------------------
+
+def test_cors_libera_o_frontend_padrao(client):
+    # padrão do app.py e do .env.example: o frontend do dash_web.sh
+    l_resp = client.get("/api/config", headers={"Origin": "http://localhost:8080"})
+
+    assert l_resp.headers.get("Access-Control-Allow-Origin") == "http://localhost:8080"
+
+
+def test_cors_origins_ignora_espacos():
+    # o .env.example dá "http://localhost:8080, http://videowall:8080" de exemplo;
+    # o import roda num processo à parte (CLST_CORS_ORIGINS é lido na importação)
+    import subprocess
+    import sys
+
+    l_res = subprocess.run([sys.executable, "-c", "import app; print(app.CLST_CORS_ORIGINS)"],
+                           cwd=os.path.dirname(be_app.__file__), capture_output=True, text=True,
+                           env=dict(os.environ, CORS_ORIGINS=" http://a:1 , http://b:2,"),
+                           timeout=60)
+
+    assert l_res.returncode == 0, l_res.stderr
+    assert l_res.stdout.strip().splitlines()[-1] == "['http://a:1', 'http://b:2']"

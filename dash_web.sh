@@ -30,6 +30,9 @@
 # web para parar (o gunicorn e seus workers estão no mesmo grupo de
 # processos).
 #
+# 2026.dez  mlabru  check_cors: aviso de apps/be/.env ausente ou de
+#                   CORS_ORIGINS sem a origem do frontend (tela preta)
+#
 # 2026.nov  mlabru  modelo dos scripts cls: cabeçalho ICEA, set -euo
 #                   pipefail, dsh_cfg.sh/dsh_common.sh, main(), níveis de
 #                   mensagem; PIDs em data/state (era data/run)
@@ -82,6 +85,30 @@ env_value() {
 } # env_value
 
 # -------------------------------------------------------------------------------------
+# avisa (sem impedir a subida) quando o CORS do backend não libera o
+# frontend desta máquina: o navegador bloqueia o /api/config e a página fica
+# em tela preta, sem erro em log nenhum (só no console do navegador).
+# Mesmo padrão de CORS_ORIGINS do app.py
+#
+check_cors() {
+
+    local ls_origin="http://localhost:${FRONTEND_PORT}" ls_origins
+
+    if [ ! -r "${APPS_DIR}/be/.env" ]; then
+        msg warn "[backend] apps/be/.env ausente: valem os padrões (copie de apps/be/.env.example)"
+    fi
+
+    # lista sem espaços, entre vírgulas, para casar item inteiro
+    ls_origins="$(env_value CORS_ORIGINS http://localhost:8080)"
+    ls_origins=",${ls_origins//[[:space:]]/},"
+
+    if [[ "${ls_origins}" != *",${ls_origin},"* ]]; then
+        msg warn "[backend] CORS_ORIGINS não inclui ${ls_origin}: o frontend em localhost fica em tela preta (ajuste apps/be/.env)"
+    fi
+
+} # check_cors
+
+# -------------------------------------------------------------------------------------
 # fluxo principal:
 #   1. gunicorn instalado ?
 #   2. sobe o backend e o frontend (cada um só se não estiver rodando).
@@ -99,6 +126,8 @@ main() {
 
     ls_host="$(env_value HOST 0.0.0.0)"
     ls_port="$(env_value PORT 8000)"
+
+    check_cors
 
     # 2. backend e frontend
     start_one backend  "${APPS_DIR}/be" gunicorn -w "${BACKEND_WORKERS}" \

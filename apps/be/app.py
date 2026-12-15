@@ -42,6 +42,9 @@ MEDIA_MAX_AGE_HOURS, e as comuns com o desktop (dsc_env): CONFIG_FILE,
 STSC_DATA, OFLOW_DATA, UNET_DATA, NOWCAST_MAX_AGE_HOURS, OFL_NO_CAST_IMAGE,
 além das usadas nas raízes do config.json (BLITZ_DATA, GOES_DATA, RSM_PATH).
 
+2026.dez  mlabru  CORS_ORIGINS: padrão http://localhost:8080 (era
+                  http://localhost, sem a porta do frontend: tela preta sem
+                  .env); espaços em volta de cada origem ignorados
 2026.nov  mlabru  log em UTC, como o resto do sistema cls; estado dos radares
                   ocultos em data/state (era data/run, o diretório de
                   estado dos scripts passou a ter o nome do mvol)
@@ -113,7 +116,13 @@ from dshcore import dsc_nowcast as dn  # noqa: E402
 
 CS_HOST = os.environ.get("HOST", "0.0.0.0")
 CI_PORT = int(os.environ.get("PORT", "8000"))
-CLST_CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "http://localhost").split(",")
+# origens do frontend, separadas por vírgula (espaços ignorados); o padrão é o
+# do dash_web.sh (FRONTEND_PORT=8080): sem .env, "http://localhost" (sem a
+# porta) bloqueava o /api/config e o frontend ficava em tela preta
+CS_CORS_ORIGINS_DEFAULT = "http://localhost:8080"
+CLST_CORS_ORIGINS = [ls_origin.strip() for ls_origin
+                     in os.environ.get("CORS_ORIGINS", CS_CORS_ORIGINS_DEFAULT).split(",")
+                     if ls_origin.strip()]
 
 # produto de uma página comum mais velho que isso aparece como "stale" no /health
 CI_MEDIA_MAX_AGE_HOURS = int(os.environ.get("MEDIA_MAX_AGE_HOURS", "2"))

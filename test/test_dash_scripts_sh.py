@@ -43,8 +43,10 @@ def repo(tmp_path):
     for ls_name in CLST_SCRIPTS:
         shutil.copy(CPTH_REPO / ls_name, l_repo / ls_name)
 
+    # CORS_ORIGINS: o app.py, importado pelos testes do backend, carrega o
+    # apps/be/.env no os.environ do pytest
     ldct_env = {k: v for k, v in os.environ.items()
-                if not k.startswith(("DASH_", "HOST", "PORT"))}
+                if not k.startswith(("DASH_", "HOST", "PORT", "CORS_", "FRONTEND_"))}
     ldct_env["HOME"] = str(tmp_path)
 
     return {"dir": l_repo, "env": ldct_env}
@@ -201,3 +203,44 @@ def test_env_value_le_o_env_e_o_ambiente_vence(repo):
 
     assert _env_value(repo, "PORT").stdout.strip() == "8001"
     assert _env_value(repo, "PORT", PORT="9000").stdout.strip() == "9000"
+
+
+# < dash_web.sh: check_cors >------------------------------------------------------------
+
+def _check_cors(fdct_repo: dict, **fdct_env) -> subprocess.CompletedProcess:
+    ls_script = (f'DASH_WEB_NO_MAIN=true; source "{fdct_repo["dir"]}/dash_web.sh"; '
+                 f'check_cors')
+    return subprocess.run(["bash", "-c", ls_script], env=dict(fdct_repo["env"], **fdct_env),
+                          capture_output=True, text=True, timeout=60)
+
+
+def test_check_cors_sem_env_avisa_so_do_env(repo):
+    # sem .env vale o padrão do app.py (http://localhost:8080), que casa com o
+    # FRONTEND_PORT padrão: só o aviso do .env ausente
+    l_res = _check_cors(repo)
+
+    assert l_res.returncode == 0, l_res.stderr
+    assert "apps/be/.env ausente" in l_res.stderr
+    assert "CORS_ORIGINS não inclui" not in l_res.stderr
+
+
+def test_check_cors_origem_na_lista_com_espacos_nao_avisa(repo):
+    (repo["dir"] / "apps/be/.env").write_text(
+        "CORS_ORIGINS=http://videowall:8080, http://localhost:8080\n")
+
+    l_res = _check_cors(repo)
+
+    assert l_res.returncode == 0, l_res.stderr
+    assert l_res.stderr == ""
+
+
+def test_check_cors_sem_a_porta_do_frontend_avisa(repo):
+    # o caso da tela preta: origem sem a porta, ou outra porta no FRONTEND_PORT
+    (repo["dir"] / "apps/be/.env").write_text("CORS_ORIGINS=http://localhost\n")
+
+    assert "CORS_ORIGINS não inclui http://localhost:8080" in _check_cors(repo).stderr
+
+    (repo["dir"] / "apps/be/.env").write_text("CORS_ORIGINS=http://localhost:8080\n")
+
+    assert "CORS_ORIGINS não inclui http://localhost:9090" in \
+        _check_cors(repo, FRONTEND_PORT="9090").stderr
